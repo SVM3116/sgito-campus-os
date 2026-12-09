@@ -45,6 +45,41 @@ export function FeesReceipts({ onOpenVerifyQr }: FeesReceiptsProps) {
     state.activeRole === 'principal' || state.activeRole === 'clerk';
   const [activeTab, setActiveTab] = useState<FeesTab>('issue');
 
+  // Issue Receipt State (always declared before any conditional return)
+  const [payerType, setPayerType] = useState<'regular' | 'visiting'>('regular');
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(
+    state.students[1]?.id ?? state.students[0]?.id ?? 'stu-01',
+  );
+  const [selectedVisitingId, setSelectedVisitingId] = useState<string>(
+    state.visitingColleges[1]?.id ?? state.visitingColleges[0]?.id ?? 'vis-01',
+  );
+  const [fees, setFees] = useState<FeeBreakdown>({
+    admission: 0,
+    tuition: 12500,
+    examination: 0,
+    clinicalPosting: 0,
+    university: 0,
+    miscellaneous: 0,
+  });
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('Online / UPI');
+  const [utrNumber, setUtrNumber] = useState('402918375101');
+  const [bankName, setBankName] = useState('SBI NIMHANS Branch');
+  const [lastIssuedId, setLastIssuedId] = useState<string | null>(null);
+
+  // Ledger State
+  const [ledgerSearch, setLedgerSearch] = useState('');
+  const [voidTarget, setVoidTarget] = useState<FeeReceipt | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [reconcileBanner, setReconcileBanner] = useState<string | null>(null);
+
+  const duplicateReceipt = useMemo(
+    () =>
+      paymentMode === 'Cash'
+        ? null
+        : findDuplicateUtr(utrNumber, state.receipts),
+    [utrNumber, paymentMode, state.receipts],
+  );
+
   // If Student or Visiting Student opens Fees, show strictly their own personal receipts
   if (!isStaffFinance) {
     const isVisiting = state.activeRole === 'visiting';
@@ -177,33 +212,6 @@ export function FeesReceipts({ onOpenVerifyQr }: FeesReceiptsProps) {
     );
   }
 
-  // Issue Receipt State
-  const [payerType, setPayerType] = useState<'regular' | 'visiting'>('regular');
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(
-    state.students[1]?.id ?? state.students[0]?.id ?? 'stu-01',
-  );
-  const [selectedVisitingId, setSelectedVisitingId] = useState<string>(
-    state.visitingColleges[1]?.id ?? state.visitingColleges[0]?.id ?? 'vis-01',
-  );
-  const [fees, setFees] = useState<FeeBreakdown>({
-    admission: 0,
-    tuition: 12500,
-    examination: 0,
-    clinicalPosting: 0,
-    university: 0,
-    miscellaneous: 0,
-  });
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>('Online / UPI');
-  const [utrNumber, setUtrNumber] = useState('402918375101');
-  const [bankName, setBankName] = useState('SBI NIMHANS Branch');
-  const [lastIssuedId, setLastIssuedId] = useState<string | null>(null);
-
-  // Ledger State
-  const [ledgerSearch, setLedgerSearch] = useState('');
-  const [voidTarget, setVoidTarget] = useState<FeeReceipt | null>(null);
-  const [voidReason, setVoidReason] = useState('');
-  const [reconcileBanner, setReconcileBanner] = useState<string | null>(null);
-
   const selectedStudent = state.students.find((s) => s.id === selectedStudentId);
   const selectedVisiting = state.visitingColleges.find(
     (v) => v.id === selectedVisitingId,
@@ -213,13 +221,6 @@ export function FeesReceipts({ onOpenVerifyQr }: FeesReceiptsProps) {
   const amountWords = toIndianCurrencyWords(totalAmount);
 
   const utrValidation = validateUtrFormat(utrNumber, paymentMode);
-  const duplicateReceipt = useMemo(
-    () =>
-      paymentMode === 'Cash'
-        ? null
-        : findDuplicateUtr(utrNumber, state.receipts),
-    [utrNumber, paymentMode, state.receipts],
-  );
 
   const canIssue =
     totalAmount > 0 &&
