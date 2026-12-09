@@ -24,13 +24,45 @@ type ClinicalTab = 'roster' | 'logbook' | 'visiting';
 
 export function ClinicalPostings() {
   const { state, dispatch } = useCampus();
-  const [activeTab, setActiveTab] = useState<ClinicalTab>('roster');
+  const isStaffClinical =
+    state.activeRole === 'principal' || state.activeRole === 'faculty';
+  const isStudent = state.activeRole === 'student';
+  const isVisiting = state.activeRole === 'visiting';
+  const [activeTab, setActiveTab] = useState<ClinicalTab>(
+    isVisiting ? 'visiting' : isStudent ? 'logbook' : 'roster',
+  );
 
   // New Logbook Entry Form
-  const [logStudentId, setLogStudentId] = useState(state.students[0]?.id ?? 'stu-01');
+  const [logStudentId, setLogStudentId] = useState(
+    isStudent ? state.activeStudentId : state.students[0]?.id ?? 'stu-01',
+  );
   const [logWard, setLogWard] = useState<WardName>('Trauma & Emergency');
   const [logProcedure, setLogProcedure] = useState('');
   const [logHours, setLogHours] = useState(6);
+
+  const activeStudent =
+    state.students.find((s) => s.id === state.activeStudentId) ?? state.students[0];
+  const visiblePostings = isStudent && activeStudent
+    ? state.clinicalPostings.filter(
+        (p) =>
+          p.studentIds.includes(activeStudent.id) ||
+          p.program === activeStudent.program,
+      )
+    : state.clinicalPostings;
+
+  const visibleLogs = isStudent
+    ? state.clinicalLogs.filter((l) => l.studentId === state.activeStudentId)
+    : state.clinicalLogs;
+
+  const visibleVisiting = isVisiting
+    ? state.visitingColleges.filter((v) => v.id === state.activeVisitingId)
+    : state.visitingColleges;
+
+  const currentTab: ClinicalTab = isVisiting
+    ? 'visiting'
+    : isStudent && activeTab === 'visiting'
+      ? 'logbook'
+      : activeTab;
 
   const handleAddLog = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,7 +70,7 @@ export function ClinicalPostings() {
     dispatch({
       type: 'ADD_CLINICAL_LOG',
       payload: {
-        studentId: logStudentId,
+        studentId: isStudent ? state.activeStudentId : logStudentId,
         ward: logWard,
         dateISO: new Date().toISOString().slice(0, 10),
         procedureTitle: logProcedure,
@@ -66,40 +98,46 @@ export function ClinicalPostings() {
         </div>
 
         <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1 gap-1 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('roster')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              activeTab === 'roster' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
-            }`}
-          >
-            7-Ward Duty Roster
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('logbook')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              activeTab === 'logbook' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
-            }`}
-          >
-            INC Digital Logbook ({state.clinicalLogs.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('visiting')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              activeTab === 'visiting' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
-            }`}
-          >
-            Other College Postings ({state.visitingColleges.length})
-          </button>
+          {!isVisiting && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('roster')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  currentTab === 'roster' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
+                }`}
+              >
+                {isStudent ? 'My Ward Roster' : '7-Ward Duty Roster'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('logbook')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  currentTab === 'logbook' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
+                }`}
+              >
+                INC Digital Logbook ({visibleLogs.length})
+              </button>
+            </>
+          )}
+          {!isStudent && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('visiting')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                currentTab === 'visiting' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
+              }`}
+            >
+              {isVisiting ? 'My Visiting Posting' : `Other College Postings (${visibleVisiting.length})`}
+            </button>
+          )}
         </div>
       </div>
 
       {/* TAB 1: WARD ROSTER */}
-      {activeTab === 'roster' && (
+      {currentTab === 'roster' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {state.clinicalPostings.map((posting) => {
+          {visiblePostings.map((posting) => {
             const meta = WARD_METADATA[posting.ward];
             return (
               <div
@@ -145,26 +183,28 @@ export function ClinicalPostings() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <label className="font-semibold text-slate-600">Assign Ward:</label>
-                  <select
-                    value={posting.ward}
-                    onChange={(e) =>
-                      dispatch({
-                        type: 'ASSIGN_WARD_ROSTER',
-                        postingId: posting.id,
-                        ward: e.target.value as WardName,
-                      })
-                    }
-                    className="rounded-xl border border-slate-300 px-2.5 py-1.5 font-semibold text-[#0f2744]"
-                  >
-                    {HOSPITAL_WARDS.map((w) => (
-                      <option key={w} value={w}>
-                        {w}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {isStaffClinical && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <label className="font-semibold text-slate-600">Assign Ward:</label>
+                    <select
+                      value={posting.ward}
+                      onChange={(e) =>
+                        dispatch({
+                          type: 'ASSIGN_WARD_ROSTER',
+                          postingId: posting.id,
+                          ward: e.target.value as WardName,
+                        })
+                      }
+                      className="rounded-xl border border-slate-300 px-2.5 py-1.5 font-semibold text-[#0f2744]"
+                    >
+                      {HOSPITAL_WARDS.map((w) => (
+                        <option key={w} value={w}>
+                          {w}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -172,7 +212,7 @@ export function ClinicalPostings() {
       )}
 
       {/* TAB 2: INC/KNC DIGITAL LOGBOOK */}
-      {activeTab === 'logbook' && (
+      {currentTab === 'logbook' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
           <form
             onSubmit={handleAddLog}
@@ -184,11 +224,12 @@ export function ClinicalPostings() {
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Student</label>
               <select
-                value={logStudentId}
+                disabled={isStudent}
+                value={isStudent ? state.activeStudentId : logStudentId}
                 onChange={(e) => setLogStudentId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 disabled:bg-slate-100"
               >
-                {state.students.map((s) => (
+                {(isStudent && activeStudent ? [activeStudent] : state.students).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.registerNo})
                   </option>
@@ -243,7 +284,7 @@ export function ClinicalPostings() {
           </form>
 
           <div className="xl:col-span-8 space-y-3">
-            {state.clinicalLogs.map((log) => (
+            {visibleLogs.map((log) => (
               <div
                 key={log.id}
                 className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs"
@@ -271,7 +312,7 @@ export function ClinicalPostings() {
                   </div>
                 </div>
 
-                {log.status === 'Pending' && (
+                {isStaffClinical && log.status === 'Pending' && (
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -312,7 +353,7 @@ export function ClinicalPostings() {
       )}
 
       {/* TAB 3: OTHER COLLEGE CLINICAL POSTING */}
-      {activeTab === 'visiting' && (
+      {currentTab === 'visiting' && (
         <div className="space-y-4">
           <div className="rounded-2xl bg-teal-50/70 border border-teal-200 p-4 text-xs text-slate-700 flex items-center gap-3">
             <Building2 className="w-5 h-5 text-[#0d7377] shrink-0" />
@@ -325,7 +366,7 @@ export function ClinicalPostings() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {state.visitingColleges.map((batch) => (
+            {visibleVisiting.map((batch) => (
               <div
                 key={batch.id}
                 className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs space-y-3 text-xs"
@@ -362,6 +403,7 @@ export function ClinicalPostings() {
                   <div className="flex gap-2">
                     <button
                       type="button"
+                      disabled={!isStaffClinical}
                       onClick={() =>
                         dispatch({
                           type: 'VERIFY_VISITING_NOC',
@@ -369,17 +411,18 @@ export function ClinicalPostings() {
                           field: 'nocVerified',
                         })
                       }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold disabled:cursor-default ${
                         batch.nocVerified
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                           : 'bg-amber-50 border-amber-200 text-amber-800'
-                      }`}
+                      } ${isStaffClinical ? 'cursor-pointer' : ''}`}
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>NOC: {batch.nocVerified ? 'Verified' : 'Pending'}</span>
                     </button>
                     <button
                       type="button"
+                      disabled={!isStaffClinical}
                       onClick={() =>
                         dispatch({
                           type: 'VERIFY_VISITING_NOC',
@@ -387,11 +430,11 @@ export function ClinicalPostings() {
                           field: 'hepBVerified',
                         })
                       }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold disabled:cursor-default ${
                         batch.hepBVerified
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                           : 'bg-amber-50 border-amber-200 text-amber-800'
-                      }`}
+                      } ${isStaffClinical ? 'cursor-pointer' : ''}`}
                     >
                       <span>Hep-B: {batch.hepBVerified ? 'Verified' : 'Pending'}</span>
                     </button>

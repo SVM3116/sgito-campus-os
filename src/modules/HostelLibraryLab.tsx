@@ -14,13 +14,21 @@ type HostelTab = 'hostel' | 'library' | 'lab';
 
 export function HostelLibraryLab() {
   const { state, dispatch } = useCampus();
+  const isStudent = state.activeRole === 'student';
+  const isStaffOps =
+    state.activeRole === 'principal' || state.activeRole === 'faculty';
   const [activeTab, setActiveTab] = useState<HostelTab>('hostel');
 
   // Gate pass form
   const hostelStudents = state.students.filter((s) => s.hostelResident);
+  const activeStudent =
+    state.students.find((s) => s.id === state.activeStudentId) ?? hostelStudents[0];
   const [opStudentId, setOpStudentId] = useState(
-    hostelStudents[0]?.id ?? state.students[0]?.id ?? 'stu-01',
+    isStudent ? state.activeStudentId : hostelStudents[0]?.id ?? state.students[0]?.id ?? 'stu-01',
   );
+  const visibleOutpasses = isStudent
+    ? state.outpasses.filter((o) => o.studentId === state.activeStudentId)
+    : state.outpasses;
   const [destination, setDestination] = useState('Bengaluru City / Home Visit');
   const [reason, setReason] = useState('');
   const [departureISO, setDepartureISO] = useState('2026-12-13T09:00');
@@ -33,7 +41,7 @@ export function HostelLibraryLab() {
     dispatch({
       type: 'CREATE_OUTPASS',
       payload: {
-        studentId: opStudentId,
+        studentId: isStudent ? state.activeStudentId : opStudentId,
         destination,
         reason,
         departureISO,
@@ -57,15 +65,15 @@ export function HostelLibraryLab() {
         </div>
 
         <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1 gap-1 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('hostel')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              activeTab === 'hostel' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
-            }`}
-          >
-            Hostel &amp; Gate Pass ({state.outpasses.length})
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('hostel')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                activeTab === 'hostel' ? 'bg-[#0f2744] text-white' : 'text-slate-600'
+              }`}
+            >
+              Hostel &amp; Gate Pass ({visibleOutpasses.length})
+            </button>
           <button
             type="button"
             onClick={() => setActiveTab('library')}
@@ -102,13 +110,14 @@ export function HostelLibraryLab() {
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Hostel Resident</label>
               <select
-                value={opStudentId}
+                disabled={isStudent}
+                value={isStudent ? state.activeStudentId : opStudentId}
                 onChange={(e) => setOpStudentId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 disabled:bg-slate-100"
               >
-                {hostelStudents.map((s) => (
+                {(isStudent && activeStudent ? [activeStudent] : hostelStudents).map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.hostelRoom})
+                    {s.name} ({s.hostelRoom ?? 'NH-204'})
                   </option>
                 ))}
               </select>
@@ -178,7 +187,7 @@ export function HostelLibraryLab() {
           </form>
 
           <div className="xl:col-span-8 space-y-3">
-            {state.outpasses.map((op) => (
+            {visibleOutpasses.map((op) => (
               <div
                 key={op.id}
                 className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs space-y-2.5 text-xs"
@@ -213,7 +222,7 @@ export function HostelLibraryLab() {
                     </div>
                   </div>
 
-                  {op.status === 'Pending' && (
+                  {isStaffOps && op.status === 'Pending' && (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -269,12 +278,14 @@ export function HostelLibraryLab() {
                   <th className="px-3.5 py-3 font-bold">Accession &amp; Title</th>
                   <th className="px-3.5 py-3 font-bold">Category</th>
                   <th className="px-3.5 py-3 font-bold">Status</th>
-                  <th className="px-3.5 py-3 font-bold">Borrower</th>
-                  <th className="px-3.5 py-3 font-bold">Action</th>
+                  <th className="px-3.5 py-3 font-bold">Borrower / Status</th>
+                  {isStaffOps && <th className="px-3.5 py-3 font-bold">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {state.libraryBooks.map((book) => (
+                {state.libraryBooks.map((book) => {
+                  const isOwnBook = book.issuedToStudentId === state.activeStudentId;
+                  return (
                   <tr key={book.id} className="hover:bg-slate-50">
                     <td className="px-3.5 py-3">
                       <div className="font-bold text-[#0f2744] flex items-center gap-1.5">
@@ -297,23 +308,30 @@ export function HostelLibraryLab() {
                         }`}
                       >
                         {book.status}
-                        {book.overdueDays ? ` (${book.overdueDays}d)` : ''}
+                        {book.overdueDays && (isStaffOps || isOwnBook) ? ` (${book.overdueDays}d)` : ''}
                       </span>
                     </td>
                     <td className="px-3.5 py-3 text-slate-600">
-                      {book.issuedToName ? `${book.issuedToName} (Due ${book.dueDateISO})` : '—'}
+                      {book.issuedToName
+                        ? isStaffOps || isOwnBook
+                          ? `${book.issuedToName} (Due ${book.dueDateISO})`
+                          : `Checked out (Due ${book.dueDateISO})`
+                        : 'Available on shelf'}
                     </td>
-                    <td className="px-3.5 py-3">
-                      <button
-                        type="button"
-                        onClick={() => dispatch({ type: 'TOGGLE_BOOK_ISSUE', bookId: book.id })}
-                        className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-3 py-1 font-semibold text-[#0f2744] cursor-pointer"
-                      >
-                        {book.status === 'Available' ? 'Issue Book' : 'Mark Returned'}
-                      </button>
-                    </td>
+                    {isStaffOps && (
+                      <td className="px-3.5 py-3">
+                        <button
+                          type="button"
+                          onClick={() => dispatch({ type: 'TOGGLE_BOOK_ISSUE', bookId: book.id })}
+                          className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-3 py-1 font-semibold text-[#0f2744] cursor-pointer"
+                        >
+                          {book.status === 'Available' ? 'Issue Book' : 'Mark Returned'}
+                        </button>
+                      </td>
+                    )}
                   </tr>
-                ))}
+                );
+                })}
               </tbody>
             </table>
           </div>

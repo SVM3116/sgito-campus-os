@@ -39,6 +39,13 @@ export function VerifyQrModal({
       )
     : undefined;
 
+  const quickPickReceipts =
+    state.activeRole === 'student'
+      ? state.receipts.filter((r) => r.studentId === state.activeStudentId)
+      : state.activeRole === 'visiting'
+        ? state.receipts.filter((r) => r.studentId === state.activeVisitingId)
+        : state.receipts.slice(0, 5);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
       <div
@@ -89,7 +96,7 @@ export function VerifyQrModal({
               Quick-test from live ledger:
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {state.receipts.slice(0, 5).map((r) => (
+              {quickPickReceipts.map((r) => (
                 <button
                   key={r.id}
                   type="button"

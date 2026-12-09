@@ -145,8 +145,13 @@ function nextReceiptNumber(receipts: readonly FeeReceipt[]): string {
 
 function campusReducer(state: CampusState, action: CampusAction): CampusState {
   switch (action.type) {
-    case 'SET_ROLE':
-      return { ...state, activeRole: action.role };
+    case 'SET_ROLE': {
+      const allowed = ROLE_METADATA[action.role].relevantModules;
+      const nextModule = allowed.includes(state.activeModule)
+        ? state.activeModule
+        : ROLE_METADATA[action.role].defaultModule;
+      return { ...state, activeRole: action.role, activeModule: nextModule };
+    }
 
     case 'SET_LANGUAGE':
       return { ...state, language: action.language };

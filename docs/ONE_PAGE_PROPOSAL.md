@@ -3,7 +3,7 @@
 
 **Submitted by:** Manoj Kumar V (Final-Year B.Tech CSBS, VTU Belagavi)  
 **Portfolio:** https://manojkumarv-dev.vercel.app/ | **Contact:** svmmdrpu@gmail.com | +91 79754 64020  
-**Live Conceptual Prototype:** `<PASTE_YOUR_VERCEL_URL_HERE>`
+**Live Conceptual Prototype:** https://sgito-campus-os.vercel.app/
 
 ---
 

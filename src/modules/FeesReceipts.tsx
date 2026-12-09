@@ -41,7 +41,141 @@ type FeesTab = 'issue' | 'ledger' | 'reconcile';
 
 export function FeesReceipts({ onOpenVerifyQr }: FeesReceiptsProps) {
   const { state, dispatch } = useCampus();
+  const isStaffFinance =
+    state.activeRole === 'principal' || state.activeRole === 'clerk';
   const [activeTab, setActiveTab] = useState<FeesTab>('issue');
+
+  // If Student or Visiting Student opens Fees, show strictly their own personal receipts
+  if (!isStaffFinance) {
+    const isVisiting = state.activeRole === 'visiting';
+    const activeStudent =
+      state.students.find((s) => s.id === state.activeStudentId) ?? state.students[0];
+    const activeVisiting =
+      state.visitingColleges.find((v) => v.id === state.activeVisitingId) ??
+      state.visitingColleges[0];
+    const ownerId = isVisiting ? activeVisiting?.id : activeStudent?.id;
+    const scopedReceipts = state.receipts.filter(
+      (r) => r.studentId === ownerId && r.status === 'Issued',
+    );
+    const balanceDue =
+      !isVisiting && activeStudent
+        ? Math.max(0, activeStudent.totalFeeDue - activeStudent.feePaid)
+        : 0;
+
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#0f2744]">
+              {isVisiting ? 'My Visiting Posting Fee Receipt' : 'My Fee Ledger & QR Receipts'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Row-level RBAC enforced: showing only receipts for{' '}
+              <strong>
+                {isVisiting
+                  ? `${activeVisiting?.collegeName} (${activeVisiting?.certificateId})`
+                  : `${activeStudent?.name} (${activeStudent?.registerNo})`}
+              </strong>
+              . Institutional totals and other students&apos; receipts are hidden.
+            </p>
+          </div>
+          {!isVisiting && activeStudent && (
+            <div className="rounded-xl bg-white border border-slate-200 px-4 py-2 text-xs shadow-2xs flex items-center gap-4">
+              <div>
+                <span className="text-slate-500">Paid:</span>{' '}
+                <strong className="text-emerald-700">{formatINR(activeStudent.feePaid)}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">Balance Due:</span>{' '}
+                <strong className={balanceDue > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                  {formatINR(balanceDue)}
+                </strong>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="px-4 py-3 font-bold">Receipt No. &amp; Hash</th>
+                  <th className="px-4 py-3 font-bold">Date &amp; Program</th>
+                  <th className="px-4 py-3 font-bold">Amount</th>
+                  <th className="px-4 py-3 font-bold">Payment Mode / UTR</th>
+                  <th className="px-4 py-3 font-bold">Status</th>
+                  <th className="px-4 py-3 font-bold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {scopedReceipts.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-[#0f2744]">{r.receiptNo}</div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {r.verificationHash}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-900">{r.program}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {r.dateISO.slice(0, 10)} • {r.academicYear}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-bold text-[#0f2744]">
+                      {formatINR(r.totalAmount)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div>{r.paymentMode}</div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {r.utrNumber || 'Cash Counter'}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">
+                        {r.reconciliationStatus}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const bytes = await generateReceiptPdf(r, state.language);
+                            triggerPdfDownload(bytes, `${r.receiptNo.replace(/\//g, '-')}.pdf`);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                        >
+                          <Download className="w-3 h-3 text-[#0d7377]" />
+                          <span>QR PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenVerifyQr(r.verificationHash)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-[#0d7377] cursor-pointer"
+                        >
+                          <QrCode className="w-3 h-3" />
+                          <span>Verify QR</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {scopedReceipts.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                      No active fee receipts found for your account. Contact Accounts Counter (EMP-SGITO-04).
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Issue Receipt State
   const [payerType, setPayerType] = useState<'regular' | 'visiting'>('regular');

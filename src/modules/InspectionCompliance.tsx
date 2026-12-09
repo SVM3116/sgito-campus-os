@@ -13,8 +13,97 @@ import { evaluateStudentEligibility } from '../utils/eligibility';
 
 export function InspectionCompliance() {
   const { state, dispatch } = useCampus();
+  const isStudent = state.activeRole === 'student';
   const [category, setCategory] = useState<GrievanceItem['category']>('Academic');
   const [summary, setSummary] = useState('');
+
+  const handleSubmitGrievance = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!summary.trim()) return;
+    dispatch({
+      type: 'ADD_GRIEVANCE',
+      payload: { category, summary },
+    });
+    setSummary('');
+  };
+
+  if (isStudent) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h2 className="text-lg font-bold text-[#0f2744]">
+            Student Anti-Ragging &amp; Grievance Redressal Portal
+          </h2>
+          <p className="text-xs text-slate-500">
+            Submit confidential academic, clinical duty, hostel, or anti-ragging requests to the SGITO committee
+          </p>
+        </div>
+
+        <section className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs space-y-4 text-xs">
+          <form onSubmit={handleSubmitGrievance} className="flex flex-wrap gap-2">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as GrievanceItem['category'])}
+              className="rounded-xl border border-slate-300 px-2.5 py-1.5"
+            >
+              <option value="Academic">Academic</option>
+              <option value="Clinical Duty">Clinical Duty</option>
+              <option value="Hostel">Hostel</option>
+              <option value="Anti-Ragging">Anti-Ragging</option>
+            </select>
+            <input
+              type="text"
+              required
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="Describe your request or grievance..."
+              className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-3 py-1.5"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#0d7377] text-white px-4 py-1.5 font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Submit Grievance</span>
+            </button>
+          </form>
+
+          <div className="space-y-2">
+            {state.grievances
+              .filter((g) => g.submittedByRole === 'student')
+              .map((g) => (
+                <div
+                  key={g.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-0.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <strong className="text-[#0f2744]">{g.ticketNo}</strong>
+                    <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                      {g.category}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        g.status === 'Resolved'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {g.status}
+                    </span>
+                  </div>
+                  <p className="text-slate-700">{g.summary}</p>
+                  {g.resolutionNote && (
+                    <p className="text-[11px] text-emerald-700 font-medium">
+                      Resolution: {g.resolutionNote}
+                    </p>
+                  )}
+                </div>
+              ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const totalDocsPossible = state.students.length * 6;
   const totalDocsVerified = state.students.reduce(
@@ -40,16 +129,6 @@ export function InspectionCompliance() {
   const logPct = state.clinicalLogs.length
     ? Math.round((approvedLogs / state.clinicalLogs.length) * 100)
     : 100;
-
-  const handleSubmitGrievance = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!summary.trim()) return;
-    dispatch({
-      type: 'ADD_GRIEVANCE',
-      payload: { category, summary },
-    });
-    setSummary('');
-  };
 
   return (
     <div className="space-y-5">

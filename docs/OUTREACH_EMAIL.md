@@ -17,7 +17,7 @@ I am **Manoj Kumar V**, a final-year B.Tech (CSBS) student at **VTU Belagavi** s
 
 Observing that students already pay academic/clinical fees digitally via UPI while receipts and clinical postings still rely on manual paper books, I built a non-commercial **Conceptual Campus OS Prototype** tailored for **SGITO & Sanjay Gandhi College of Nursing** (using anonymized sample data only):
 
-- **Live Interactive Prototype:** `<PASTE_YOUR_VERCEL_URL_HERE>` *(No login required; includes Role Switcher, UTR Duplicate Guard, Bilingual EN/ಕನ್ನಡ QR PDF Receipts, Clinical Logbooks & RGUHS/INC Inspection Readiness)*
+- **Live Interactive Prototype:** https://sgito-campus-os.vercel.app/ *(No login required; includes Role Switcher, UTR Duplicate Guard, Bilingual EN/ಕನ್ನಡ QR PDF Receipts, Clinical Logbooks & RGUHS/INC Inspection Readiness)*
 - **My Profile:** https://manojkumarv-dev.vercel.app/
 
 I would be grateful for a **10-minute walkthrough** (in person at the Jayanagar campus or online) with your Accounts & Academic team to explore a zero-risk academic pilot.

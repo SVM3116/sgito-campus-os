@@ -17,10 +17,20 @@ type ExamTab = 'attendance' | 'hallticket';
 
 export function AttendanceExams() {
   const { state, dispatch } = useCampus();
+  const isStudent = state.activeRole === 'student';
+  const canEditAttendance =
+    state.activeRole === 'principal' || state.activeRole === 'faculty';
   const [activeTab, setActiveTab] = useState<ExamTab>('attendance');
   const [overrideReason, setOverrideReason] = useState(
     'Medical absence condoned by Principal & Academic Council',
   );
+
+  const visibleStudents = isStudent
+    ? state.students.filter((s) => s.id === state.activeStudentId)
+    : state.students;
+  const visibleMarks = isStudent
+    ? state.internalMarks.filter((m) => m.studentId === state.activeStudentId)
+    : state.internalMarks;
 
   const handleDownloadHallTicket = async (studentId: string) => {
     const stu = state.students.find((s) => s.id === studentId);
@@ -78,11 +88,13 @@ export function AttendanceExams() {
                   <th className="px-3.5 py-3 font-bold">Theory Attendance (Min 75%)</th>
                   <th className="px-3.5 py-3 font-bold">Clinical Hours (Min 100%)</th>
                   <th className="px-3.5 py-3 font-bold">Gate Status</th>
-                  <th className="px-3.5 py-3 font-bold">Mark Session Live</th>
+                  {canEditAttendance && (
+                    <th className="px-3.5 py-3 font-bold">Mark Session Live</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {state.students.map((stu) => {
+                {visibleStudents.map((stu) => {
                   const att = state.attendance.find((a) => a.studentId === stu.id);
                   const elig = evaluateStudentEligibility(stu, att);
                   return (
@@ -132,50 +144,52 @@ export function AttendanceExams() {
                           {elig.status}
                         </span>
                       </td>
-                      <td className="px-3.5 py-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              dispatch({
-                                type: 'MARK_ATTENDANCE',
-                                studentId: stu.id,
-                                theoryAttendedDelta: 1,
-                                theoryTotalDelta: 1,
-                              })
-                            }
-                            className="rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800 cursor-pointer"
-                          >
-                            +Present
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              dispatch({
-                                type: 'MARK_ATTENDANCE',
-                                studentId: stu.id,
-                                theoryTotalDelta: 5,
-                              })
-                            }
-                            className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2 py-1 text-[11px] font-semibold text-rose-800 cursor-pointer"
-                          >
-                            +5 Absent
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              dispatch({
-                                type: 'MARK_ATTENDANCE',
-                                studentId: stu.id,
-                                clinicalHoursDelta: 10,
-                              })
-                            }
-                            className="rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 px-2 py-1 text-[11px] font-semibold text-teal-800 cursor-pointer"
-                          >
-                            +10h Ward
-                          </button>
-                        </div>
-                      </td>
+                      {canEditAttendance && (
+                        <td className="px-3.5 py-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                dispatch({
+                                  type: 'MARK_ATTENDANCE',
+                                  studentId: stu.id,
+                                  theoryAttendedDelta: 1,
+                                  theoryTotalDelta: 1,
+                                })
+                              }
+                              className="rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800 cursor-pointer"
+                            >
+                              +Present
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                dispatch({
+                                  type: 'MARK_ATTENDANCE',
+                                  studentId: stu.id,
+                                  theoryTotalDelta: 5,
+                                })
+                              }
+                              className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2 py-1 text-[11px] font-semibold text-rose-800 cursor-pointer"
+                            >
+                              +5 Absent
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                dispatch({
+                                  type: 'MARK_ATTENDANCE',
+                                  studentId: stu.id,
+                                  clinicalHoursDelta: 10,
+                                })
+                              }
+                              className="rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 px-2 py-1 text-[11px] font-semibold text-teal-800 cursor-pointer"
+                            >
+                              +10h Ward
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -206,7 +220,7 @@ export function AttendanceExams() {
 
           {/* Hall Ticket Gate Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {state.students.map((stu) => {
+            {visibleStudents.map((stu) => {
               const att = state.attendance.find((a) => a.studentId === stu.id);
               const elig = evaluateStudentEligibility(stu, att);
               const unlocked =
@@ -342,7 +356,7 @@ export function AttendanceExams() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {state.internalMarks.map((mk) => {
+                  {visibleMarks.map((mk) => {
                     const stu = state.students.find((s) => s.id === mk.studentId);
                     return (
                       <tr key={mk.id}>
@@ -353,44 +367,56 @@ export function AttendanceExams() {
                           <strong>{mk.subjectCode}</strong> — {mk.subjectName}
                         </td>
                         <td className="px-3 py-2">
-                          <div className="inline-flex items-center gap-1">
-                            <input
-                              type="number"
-                              min={0}
-                              max={mk.theoryMax}
-                              value={mk.theoryScored}
-                              onChange={(e) =>
-                                dispatch({
-                                  type: 'UPDATE_INTERNAL_MARK',
-                                  markId: mk.id,
-                                  theoryScored: Number(e.target.value) || 0,
-                                  practicalScored: mk.practicalScored,
-                                })
-                              }
-                              className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center font-bold"
-                            />
-                            <span className="text-slate-500">/ {mk.theoryMax}</span>
-                          </div>
+                          {canEditAttendance ? (
+                            <div className="inline-flex items-center gap-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={mk.theoryMax}
+                                value={mk.theoryScored}
+                                onChange={(e) =>
+                                  dispatch({
+                                    type: 'UPDATE_INTERNAL_MARK',
+                                    markId: mk.id,
+                                    theoryScored: Number(e.target.value) || 0,
+                                    practicalScored: mk.practicalScored,
+                                  })
+                                }
+                                className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center font-bold"
+                              />
+                              <span className="text-slate-500">/ {mk.theoryMax}</span>
+                            </div>
+                          ) : (
+                            <strong>
+                              {mk.theoryScored} / {mk.theoryMax}
+                            </strong>
+                          )}
                         </td>
                         <td className="px-3 py-2">
-                          <div className="inline-flex items-center gap-1">
-                            <input
-                              type="number"
-                              min={0}
-                              max={mk.practicalMax}
-                              value={mk.practicalScored}
-                              onChange={(e) =>
-                                dispatch({
-                                  type: 'UPDATE_INTERNAL_MARK',
-                                  markId: mk.id,
-                                  theoryScored: mk.theoryScored,
-                                  practicalScored: Number(e.target.value) || 0,
-                                })
-                              }
-                              className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center font-bold"
-                            />
-                            <span className="text-slate-500">/ {mk.practicalMax}</span>
-                          </div>
+                          {canEditAttendance ? (
+                            <div className="inline-flex items-center gap-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={mk.practicalMax}
+                                value={mk.practicalScored}
+                                onChange={(e) =>
+                                  dispatch({
+                                    type: 'UPDATE_INTERNAL_MARK',
+                                    markId: mk.id,
+                                    theoryScored: mk.theoryScored,
+                                    practicalScored: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center font-bold"
+                              />
+                              <span className="text-slate-500">/ {mk.practicalMax}</span>
+                            </div>
+                          ) : (
+                            <strong>
+                              {mk.practicalScored} / {mk.practicalMax}
+                            </strong>
+                          )}
                         </td>
                       </tr>
                     );
